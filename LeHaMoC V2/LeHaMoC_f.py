@@ -7,35 +7,29 @@ from scipy import stats
 from numba import njit, prange
 import pickle
 import sys
+import os
 
 #######################
 #tables# 
 #######################
-f_k_i = pd.read_csv('f(xi).csv',names=("k_i","fk_i"))
-Cross_Section_pg = pd.read_csv('cross_section.csv',names=('Ph_En','C_S'))
-kp_pg = pd.read_csv('kp_pg.txt',names=('e','k'),sep=" ")
+# The interaction tables are NOT read at import any more. load_tables() reads
+# only the ones that the active processes need; LeHaMoC.run() calls it with
+# the process flags. A table is looked up next to this file first, then in the
+# current working directory (the old behaviour), so LeHaMoC can be run and
+# imported from any folder.
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
-### Tabulated functions for photomeson interactions ###
-with open('interpolated_data_f_2g.pkl', 'rb') as int_2g:
-    f_2g, x_l, y_l, Z_2g = pickle.load(int_2g)  
-    
-with open('interpolated_data_f_e_p.pkl', 'rb') as int_e_p:
-    f_e_p, x_l, y_l, Z_e_p = pickle.load(int_e_p)  
-    
-with open('interpolated_data_f_e_m.pkl', 'rb') as int_e_m:
-    f_e_m, x_l, y_l, Z_e_m = pickle.load(int_e_m)  
-    
-with open('interpolated_data_f_b_nu_mu.pkl', 'rb') as int_b_nu_mu:
-    f_b_nu_mu, x_l, y_l, Z_b_nu_mu = pickle.load(int_b_nu_mu)  
-    
-with open('interpolated_data_f_b_nu_e.pkl', 'rb') as int_b_nu_e:
-    f_b_nu_e, x_l, y_l, Z_b_nu_e = pickle.load(int_b_nu_e)  
-    
-with open('interpolated_data_f_nu_mu.pkl', 'rb') as int_nu_mu:
-    f_nu_mu, x_l, y_l, Z_nu_mu = pickle.load(int_nu_mu)  
-    
-with open('interpolated_data_f_nu_e.pkl', 'rb') as int_nu_e:
-    f_nu_e, x_l, y_l, Z_nu_e = pickle.load(int_nu_e) 
+def table_path(name):
+    path = os.path.join(_HERE, name)
+    return path if os.path.exists(path) else name
+
+# photomeson losses (dg_dt_pg): cross section and inelasticity
+Cross_Section_pg = kp_pg = None
+Cross_Section_pg_Ph_En = Cross_Section_pg_C_S = kp_pg_e = kp_pg_k = None
+# photomeson emission (Qp_g_mod): tabulated kernels
+f_2g = f_e_p = f_e_m = f_b_nu_mu = f_b_nu_e = f_nu_mu = f_nu_e = None
+Z_2g = Z_e_p = Z_e_m = Z_b_nu_mu = Z_b_nu_e = Z_nu_mu = Z_nu_e = None
+x_l = y_l = None
     
 #######################
 #constants# 
@@ -68,106 +62,38 @@ x_m_mu = 105.66*10**(-6.)
 K_pi = 0.17
 
 E_nu_space = np.logspace(10.,22.,50)*eV
-Cross_Section_pg_Ph_En = Cross_Section_pg.Ph_En[1:].values * 1e9 * eV
-Cross_Section_pg_C_S = Cross_Section_pg.C_S[1:].values
-kp_pg_e = kp_pg.e.values * 1e9 * eV
-kp_pg_k = kp_pg.k.values
-#Read parameters file
-# Use the same parameter file passed to LeHaMoC.py
-fileName = sys.argv[1]
 
-fileObj = open(fileName)
+def load_tables(pg_losses=True, pg_emission=True):
+    """Read the photomeson tables that are needed (each set only once).
+    pg_losses   -> cross_section.csv, kp_pg.txt   (used by dg_dt_pg)
+    pg_emission -> interpolated_data_f_*.pkl     (used by Qp_g_mod)"""
+    global Cross_Section_pg, kp_pg, Cross_Section_pg_Ph_En, Cross_Section_pg_C_S, kp_pg_e, kp_pg_k
+    global f_2g, f_e_p, f_e_m, f_b_nu_mu, f_b_nu_e, f_nu_mu, f_nu_e
+    global Z_2g, Z_e_p, Z_e_m, Z_b_nu_mu, Z_b_nu_e, Z_nu_mu, Z_nu_e, x_l, y_l
+    if pg_losses and Cross_Section_pg is None:
+        Cross_Section_pg = pd.read_csv(table_path('cross_section.csv'),names=('Ph_En','C_S'))
+        kp_pg = pd.read_csv(table_path('kp_pg.txt'),names=('e','k'),sep=" ")
+        Cross_Section_pg_Ph_En = Cross_Section_pg.Ph_En[1:].values * 1e9 * eV
+        Cross_Section_pg_C_S = Cross_Section_pg.C_S[1:].values
+        kp_pg_e = kp_pg.e.values * 1e9 * eV
+        kp_pg_k = kp_pg.k.values
+    if pg_emission and Z_2g is None:
+        ### Tabulated functions for photomeson interactions ###
+        with open(table_path('interpolated_data_f_2g.pkl'), 'rb') as int_2g:
+            f_2g, x_l, y_l, Z_2g = pickle.load(int_2g)  
+        with open(table_path('interpolated_data_f_e_p.pkl'), 'rb') as int_e_p:
+            f_e_p, x_l, y_l, Z_e_p = pickle.load(int_e_p)  
+        with open(table_path('interpolated_data_f_e_m.pkl'), 'rb') as int_e_m:
+            f_e_m, x_l, y_l, Z_e_m = pickle.load(int_e_m)  
+        with open(table_path('interpolated_data_f_b_nu_mu.pkl'), 'rb') as int_b_nu_mu:
+            f_b_nu_mu, x_l, y_l, Z_b_nu_mu = pickle.load(int_b_nu_mu)  
+        with open(table_path('interpolated_data_f_b_nu_e.pkl'), 'rb') as int_b_nu_e:
+            f_b_nu_e, x_l, y_l, Z_b_nu_e = pickle.load(int_b_nu_e)  
+        with open(table_path('interpolated_data_f_nu_mu.pkl'), 'rb') as int_nu_mu:
+            f_nu_mu, x_l, y_l, Z_nu_mu = pickle.load(int_nu_mu)  
+        with open(table_path('interpolated_data_f_nu_e.pkl'), 'rb') as int_nu_e:
+            f_nu_e, x_l, y_l, Z_nu_e = pickle.load(int_nu_e) 
 
-params = {}
-
-for line in fileObj:
-    line = line.strip()
-    key_value = line.split("=")
-    params[key_value[0].strip()] = float(key_value[1].strip())
-
-fileObj.close()
- 
-time_init = float(params['time_init'])     # initial time in code units ~ R0/c
-time_end = float(params['time_end'])       # final time in code units ~ R0/c
-step_alg = float(params['step_alg'])       # step size for the PDE solver ~ R0/c
-PL_inj = float(params['PL_inj'])           # flag controlling injection profile PL or exp cut_off
-
-g_min_el = float(params['g_min_el'])       # log10(min electron Lorentz factor)
-g_max_el = float(params['g_max_el'])       # log10(max electron Lorentz factor)
-g_el_PL_min = float(params['g_el_PL_min']) # log10(min electron PL for injection)
-g_el_br = float(params['g_el_br'])         # log10(break Lorentz factor, e-) IF 0 -> normal power law from g_el_PL_min to g_el_PL_max
-g_el_PL_max = float(params['g_el_PL_max']) # log10(max electron PL for injection)
-grid_g_el = float(params['grid_g_el'])     # number of electron grid points
-
-g_min_pr = float(params['g_min_pr'])       # log10(min proton Lorentz factor)
-g_max_pr = float(params['g_max_pr'])       # log10(max proton Lorentz factor)
-g_pr_PL_min = float(params['g_pr_PL_min']) # log10(min proton PL for injection)
-g_pr_br = float(params['g_pr_br'])         # log10(break Lorentz factor, p) IF 0 -> normal power law from g_pr_PL_min to g_pr_PL_max
-g_pr_PL_max = float(params['g_pr_PL_max']) # log10(max proton PL for injection)
-grid_g_pr = float(params['grid_g_pr'])     # number of proton grid points
-grid_nu = float(params['grid_nu'])         # number of frequency grid points
-
-p_el1 = float(params['p_el_1'])            # 1st electron power-law index
-p_el2 = float(params['p_el_2'])            # 2nd electron power-law index
-L_el = float(params['L_el'])               # log10 of electron luminosity
-
-p_pr1 = float(params['p_pr_1'])            # 1st proton power-law index
-p_pr2 = float(params['p_pr_2'])            # 2nd proton power-law index
-L_pr = float(params['L_pr'])               # log10 of proton luminosity
-
-Vexp = float(params['Vexp'])*c             # expansion velocity of the blob in units of c
-R0 = 10**float(params['R0'])               # log10 of radius in cm
-B0 = float(params['B0'])                   # initial magnetic field in Gauss
-m = float(params['m'])                     # exponent controlling B(R)
-delta = float(params["delta"])             # Doppler factor (if relevant)
-inj_flag = float(params["inj_flag"])       # controls whether injection is on/off
-
-# Flags for energy-loss processes:
-Ad_l_flag = float(params['Ad_l_flag'])     # adiabatic losses on/off
-Syn_l_flag = float(params['Syn_l_flag'])   # synchrotron losses on/off
-Syn_emis_flag = float(params['Syn_emis_flag'])  # synchrotron emission on/off
-IC_l_flag = float(params['IC_l_flag'])     # inverse Compton losses on/off
-IC_emis_flag = float(params['IC_emis_flag'])# inverse Compton emission on/off
-SSA_l_flag = float(params['SSA_l_flag'])   # synchrotron self-absorption on/off
-gg_flag = float(params['gg_flag'])         # gamma-gamma annihilation on/off
-
-# Photohadronic channels:
-pg_pi_l_flag = float(params['pg_pi_l_flag'])      # p-gamma pion losses on/off
-pg_pi_emis_flag = float(params['pg_pi_emis_flag'])# p-gamma pion emission on/off
-pg_BH_l_flag = float(params['pg_BH_l_flag'])      # Bethe-Heitler losses on/off
-pg_BH_emis_flag = float(params['pg_BH_emis_flag'])# Bethe-Heitler emission on/off
-
-# Proton-proton interactions:
-n_H = float(params['n_H'])                # ambient cold proton density
-pp_l_flag = float(params['pp_l_flag'])    # p-p interaction losses on/off
-pp_ee_emis_flag = float(params['pp_ee_emis_flag']) # e+ e- from p-p on/off
-pp_g_emis_flag = float(params['pp_g_emis_flag'])   # gamma from p-p on/off
-pp_nu_emis_flag = float(params['pp_nu_emis_flag']) # neutrinos from p-p on/off
-
-neutrino_flag = float(params['neutrino_flag'])     # controls p-gamma neutrino emission
-esc_flag_el = float(params['esc_flag_el'])         # electron escape on/off
-esc_flag_pr = float(params['esc_flag_pr'])         # proton escape on/off
-
-# Blackbody or greybody photon field from external source:
-BB_flag = float(params['BB_flag'])                # blackbody on/off
-temperature = 10**float(params['temperature'])     # blackbody temperature in K (log10)
-GB_ext = float(params['GB_ext'])                   # factor for external BB normalization
-
-# External power-law photon field:
-PL_flag = float(params['PL_flag'])      # external power-law on/off
-dE_dV_ph = float(params['dE_dV_ph'])    # power-law photon energy density factor
-nu_min_ph = float(params['nu_min_ph'])  # power-law photon min freq exponent
-nu_max_ph = float(params['nu_max_ph'])  # power-law photon max freq exponent
-s_ph = float(params['s_ph'])           # power-law photon spectral index
-
-# External user-supplied photon field:
-User_ph = float(params['User_ph'])     # user-defined field on/off 
-
-grid_size_pr = grid_g_pr
-g_pr = np.logspace(g_min_pr,g_max_pr,int(grid_size_pr))
-g_pr_mp = np.array([(g_pr[im+1]+g_pr[im-1])/2. for im in range(0,len(g_pr)-1)])
-dg_pr = np.array([((g_pr[im+1])-(g_pr[im-1]))/2. for im in range(1,len(g_pr)-1)])
-dg_l_pr = np.log(g_pr[1])-np.log(g_pr[0])
 
 #######################
 #functions# 
@@ -929,7 +855,7 @@ def q_BH_numba(g, x, g_p, R0):
 
 
 @njit(parallel=True, cache=True, fastmath=True)
-def Q_BH_sol(g_el, g_pr, N_pr, nu_trgt, photons_trgt):
+def Q_BH_sol(g_el, g_pr, N_pr, nu_trgt, photons_trgt, R0): # R0 passed in (was a module global read from sys.argv)
     dnde = np.zeros(len(g_el))
     ln_nu_trgt = np.log(nu_trgt)
     ln_g_pr = np.log(g_pr)
