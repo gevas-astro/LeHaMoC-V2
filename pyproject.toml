@@ -17,10 +17,11 @@ dependencies = [
     "numba>=0.59",
     "shapely",
     "tqdm",
+    "matplotlib",         # lehamoc --plot
 ]
 
 [project.optional-dependencies]
-fit = ["emcee", "corner", "ebltable", "matplotlib"]   # for Fit_emcee/
+fit = ["emcee", "corner", "ebltable"]   # for Fit_emcee/
 
 [project.scripts]
 lehamoc = "lehamoc.LeHaMoC:main"

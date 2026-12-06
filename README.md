@@ -16,7 +16,24 @@ Then, from any folder:
 ```bash
 lehamoc --init                  # writes a commented Parameters.txt in this folder
 lehamoc Parameters.txt _run1    # runs it; writes *_Distribution_run1.txt here
+lehamoc --plot _run1            # plots the SED of that run -> sed_run1.png
 lehamoc -h                      # help
+```
+
+Every run also writes `Parameters_run1.txt`, an exact copy of the parameter
+file it used, and `lehamoc_run1.json`, its record: code version and git
+commit, date, status (running / completed / failed / interrupted), run time,
+all parameters, and the output files with their layout (rows per output step,
+time of every step). `--outdir DIR` puts all files of a run in `DIR/`;
+`--no-record` skips the copy and the record.
+
+Plot options: `--step N` (only step N; -1 = last), `--particles` (adds the
+pair distribution), `--show` (also opens a window). To read a run in Python:
+
+```python
+from lehamoc import load_run
+r = load_run("run1")             # or "run1/lehamoc_run1.json"
+r["nu"], r["nuLnu"], r["t"]      # (G,), (n_steps, G), (n_steps,)  comoving nuL_nu [erg/s]
 ```
 
 From Python (e.g. to build grids of models without writing files):
