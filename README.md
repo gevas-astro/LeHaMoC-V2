@@ -3,6 +3,37 @@
 
 This repository contains the actively developed version of LeHaMoC. Although the core numerical framework has been validated and published, new features included here may still be under testing and validation. The code interface and numerical implementation may therefore evolve between releases.
 
+## Installation and quick start
+
+```bash
+git clone <this repository> && cd <repository folder>
+conda create -n lehamoc python=3.12 && conda activate lehamoc   # or any virtual environment
+pip install -e .            # installs the `lehamoc` command and `import lehamoc`
+```
+
+Then, from any folder:
+
+```bash
+lehamoc --init                  # writes a commented Parameters.txt in this folder
+lehamoc Parameters.txt _run1    # runs it; writes *_Distribution_run1.txt here
+lehamoc -h                      # help
+```
+
+From Python (e.g. to build grids of models without writing files):
+
+```python
+from lehamoc import read_parameters, run
+params = read_parameters("Parameters.txt")
+params["B0"] = 30.                       # change any parameter
+snapshots = []
+run(params, on_output=lambda s: snapshots.append(s["Spec_temp_tot"].copy()), progress=False)
+# s holds nu_tot, Spec_temp_tot (comoving nuL_nu), g_el, dN_el_dVdg_el, ... at each output step
+```
+
+The code lives in `src/lehamoc/` together with its interaction tables; only the
+tables needed by the active processes are read. The old way of running still
+works: `cd src/lehamoc && python LeHaMoC.py Parameters.txt _run1`.
+
 LeHaMoC is a leptohadronic modeling code designed for simulating high-energy astrophysical sources. It simulates the behavior of relativistic pairs protons interacting with magnetic fields and photons in a spherical region. The physical processes that are included are:
 
 -Synchrotron emission and self-absorption
@@ -184,5 +215,8 @@ To configure the LeHaMoC simulation, you can customize various parameters in the
 
 57. **User_ph**: External user photon field flag (1 to include, 0 to exclude). If included, provide a .txt file named 'Photons_spec_user.txt' with columns (nu[Hz],dN/dVdnu[cm^{-3}Hz^{-1}]).
 
-Run the LeHaMoC.py code using a compatible Python interpreter. Make sure to have all necessary dependencies installed. Example:
-python LeHaMoC.py Parameters_Test.txt out
+Run the code with the `lehamoc` command (see *Installation and quick start* above). Example:
+
+    lehamoc Parameters_Test.txt out
+
+or, without installing, from `src/lehamoc/`:  `python LeHaMoC.py Parameters_Test.txt out`

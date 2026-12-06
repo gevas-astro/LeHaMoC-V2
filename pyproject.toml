@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lehamoc"
+version = "2.0.0"
+description = "LeHaMoC: leptohadronic radiative-transfer code for high-energy astrophysical sources"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24,<2.4",   # the code uses np.trapz, which recent NumPy releases have removed
+    "scipy",
+    "pandas",
+    "astropy",
+    "numba>=0.59",
+    "shapely",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+fit = ["emcee", "corner", "ebltable", "matplotlib"]   # for Fit_emcee/
+
+[project.scripts]
+lehamoc = "lehamoc.LeHaMoC:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lehamoc = ["*.csv", "*.txt", "*.pkl"]   # interaction tables and the parameter templates
