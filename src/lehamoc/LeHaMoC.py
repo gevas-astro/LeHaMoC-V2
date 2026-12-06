@@ -11,8 +11,11 @@ import sys
 from tqdm import tqdm
 try:                                   # installed package: import lehamoc
     from . import LeHaMoC_f as f        # imports functions
+    from . import records
 except ImportError:                    # run as a script: python LeHaMoC.py ...
     import LeHaMoC_f as f              # imports functions
+    import records
+import shutil
 import os
 import argparse
 import time
@@ -559,13 +562,21 @@ current folder:
   Neutrinos_Distribution<SUFFIX>.txt  log10 nu [Hz] log10 N_nu"""
 
 EPILOG = """\
+Each run also writes a copy of its parameter file (Parameters_caseA.txt) and a
+run record (lehamoc_caseA.json: code version, parameters, output files and
+their layout), unless --no-record is given.
+
 examples:
-  lehamoc --init                  write a commented Parameters.txt here
-  lehamoc Parameters.txt _caseA   run it; output files end in _caseA
+  lehamoc --init                     write a commented Parameters.txt here
+  lehamoc Parameters.txt _caseA      run it; output files end in _caseA
+  lehamoc Parameters.txt _caseA --outdir caseA     ... all files in caseA/
+  lehamoc --plot _caseA              plot the SED -> sed_caseA.png
+  lehamoc --plot _caseA --step -1 --particles --show
 
 from Python:
-  from lehamoc import read_parameters, run
-  result = run(read_parameters("Parameters.txt"), on_output=None)"""
+  from lehamoc import read_parameters, run, load_run
+  result = run(read_parameters("Parameters.txt"), on_output=None)
+  r = load_run("caseA")              # arrays of a finished run: r["nu"], r["nuLnu"], r["t"], ..."""
 
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parameters_template.txt")
 
@@ -576,10 +587,22 @@ def main(argv=None):
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("parameter_file", nargs="?", help="parameter file (key = value per line)")
     parser.add_argument("suffix", nargs="?", default="", help="suffix for the output file names (default: none)")
+    parser.add_argument("--outdir", default=".", metavar="DIR",
+                        help="folder for all output files (created if needed; default: current folder)")
+    parser.add_argument("--no-record", action="store_true",
+                        help="do not write the parameter-file copy and the run record")
+    parser.add_argument("--quiet", action="store_true", help="no progress bar")
     parser.add_argument("--init", nargs="?", const="Parameters.txt", metavar="FILE",
                         help="write a commented example parameter file (default name: Parameters.txt) and exit")
     parser.add_argument("--force", action="store_true", help="with --init: overwrite an existing file")
-    parser.add_argument("--quiet", action="store_true", help="no progress bar")
+    g = parser.add_argument_group("plotting (needs a run record)")
+    g.add_argument("--plot", metavar="RUN",
+                   help="plot a finished run: its suffix (_caseA), or its record (.json) or folder; "
+                        "use --outdir for a run in another folder. Saves sed_<run>.png")
+    g.add_argument("--step", type=int, metavar="N",
+                   help="plot only output step N (1 = first, -1 = last; default: all, last in bold)")
+    g.add_argument("--particles", action="store_true", help="add a panel with the pair distribution")
+    g.add_argument("--show", action="store_true", help="also open the plot in a window")
     args = parser.parse_args(argv)
 
     if args.init:
@@ -588,6 +611,19 @@ def main(argv=None):
         with open(TEMPLATE) as src, open(args.init, "w") as dst:
             dst.write(src.read())
         print("wrote %s -- edit it, then run:  lehamoc %s _run1" % (args.init, args.init))
+        return
+    if args.plot is not None:
+        try:
+            from . import plot as _plot
+        except ImportError:
+            import plot as _plot
+        step = None if args.step is None else (args.step - 1 if args.step > 0 else args.step)
+        try:
+            png = _plot.plot_run(args.plot, outdir=args.outdir, step=step,
+                                 particles=args.particles, show=args.show)
+        except (FileNotFoundError, ValueError) as e:
+            parser.exit(1, "lehamoc: %s\n" % e)
+        print("saved %s" % png)
         return
     if args.parameter_file is None:
         parser.print_usage()
@@ -604,29 +640,63 @@ def main(argv=None):
     out_s = args.suffix
 
     # Define output files
-    out1 = "Pairs_Distribution" + out_s + ".txt"
-    out2 = "Photons_Distribution" + out_s + ".txt"
-    out3 = "Protons_Distribution" + out_s + ".txt"
-    out4 = "Neutrinos_Distribution" + out_s + ".txt"
+    os.makedirs(args.outdir, exist_ok=True)
+    paths = records.output_paths(out_s, args.outdir)
+    out1, out2, out3, out4 = paths["pairs"], paths["photons"], paths["protons"], paths["neutrinos"]
 
     params = read_parameters(fileName)
+
+    # run record: a copy of the parameter file and lehamoc_<suffix>.json
+    rec = rec_path = None
+    if not args.no_record:
+        copy_path = records.parameter_copy_path(fileName, out_s, args.outdir)
+        if os.path.abspath(copy_path) != os.path.abspath(fileName):
+            shutil.copyfile(fileName, copy_path)
+        try:
+            from . import __version__ as version
+        except ImportError:
+            version = None
+        rec_path = records.record_path(out_s, args.outdir)
+        rec = records.new_record(" ".join(["lehamoc"] + (argv if argv is not None else sys.argv[1:])),
+                                 fileName, copy_path, params, paths, version)
+        records.write_record(rec_path, rec)
+
     start_time = time.time()               # track CPU time
-    with open(out1,'w') as f1, open(out2,'w') as f2, open(out3,'w') as f3, open(out4,'w') as f4:
-        def write_output(s):
-            pr1 = [[str(el_list) for el_list in np.log10(s['g_el']) ],[str(el_list) for el_list in np.log10(s['dN_el_dVdg_el']) ]]
-            pr2 = [[str(el_list) for el_list in np.log10(s['nu_tot']) ],[str(el_list) for el_list in np.log10(s['Spec_temp_tot']) ]]
-            pr3 = [[str(el_list) for el_list in np.log10(s['g_pr']) ],[str(el_list) for el_list in np.log10(s['dN_pr_dVdg_pr']) ]]
-            pr4 = [[str(el_list) for el_list in np.log10(s['nu_nu']) ],[str(el_list) for el_list in np.log10(s['N_nu']) ]]
-            # here is where you unpack everything
-            for row in zip(*pr1):
-                f1.write(' '.join(row) + '\n')
-            for row in zip(*pr2):
-                f2.write(' '.join(row) + '\n')
-            for row in zip(*pr3):
-                f3.write(' '.join(row) + '\n')
-            for row in zip(*pr4):
-                f4.write(' '.join(row) + '\n')         
-        run(params, on_output=write_output, progress=not args.quiet)
+    t_steps = []
+    rows = {}
+    status = "failed"
+    try:
+        with open(out1,'w') as f1, open(out2,'w') as f2, open(out3,'w') as f3, open(out4,'w') as f4:
+            def write_output(s):
+                pr1 = [[str(el_list) for el_list in np.log10(s['g_el']) ],[str(el_list) for el_list in np.log10(s['dN_el_dVdg_el']) ]]
+                pr2 = [[str(el_list) for el_list in np.log10(s['nu_tot']) ],[str(el_list) for el_list in np.log10(s['Spec_temp_tot']) ]]
+                pr3 = [[str(el_list) for el_list in np.log10(s['g_pr']) ],[str(el_list) for el_list in np.log10(s['dN_pr_dVdg_pr']) ]]
+                pr4 = [[str(el_list) for el_list in np.log10(s['nu_nu']) ],[str(el_list) for el_list in np.log10(s['N_nu']) ]]
+                # here is where you unpack everything
+                for row in zip(*pr1):
+                    f1.write(' '.join(row) + '\n')
+                for row in zip(*pr2):
+                    f2.write(' '.join(row) + '\n')
+                for row in zip(*pr3):
+                    f3.write(' '.join(row) + '\n')
+                for row in zip(*pr4):
+                    f4.write(' '.join(row) + '\n')         
+                t_steps.append(round(float(s['time_real'] * c / s['R0']), 10))   # time of the step [R0/c]
+                if not rows:
+                    rows.update(pairs=len(s['g_el']), photons=len(s['nu_tot']),
+                                protons=len(s['g_pr']), neutrinos=len(s['nu_nu']))
+            run(params, on_output=write_output, progress=not args.quiet)
+        status = "completed"
+    except KeyboardInterrupt:
+        status = "interrupted"
+        raise
+    finally:
+        if rec is not None:
+            rec.update(status=status, runtime_s=round(time.time() - start_time, 2),
+                       n_steps=len(t_steps), t_steps=t_steps)
+            for k, n in rows.items():
+                rec["outputs"][k]["rows_per_step"] = n
+            records.write_record(rec_path, rec)
 
     print("--- %s seconds ---" % "{:.2f}".format((time.time() - start_time)))
 
