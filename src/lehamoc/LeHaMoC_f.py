@@ -156,14 +156,16 @@ def inj_spectrum(V_R0, g, index_min, index_max, p1, L_log10, mass, PL_inj, g_br_
         index_br = np.abs(g - g_br).argmin()
         gb = g[index_br]   
         
-        I1 = trapz_log_numba(g[:index_br+1]**(1.0 - p1), g[:index_br+1])
+        # Normalisation over the injected range only: from index_min (gamma_min) to the
+        # break, then from the break on. The break point belongs to both integrals.
+        I1 = trapz_log_numba(g[index_min:index_br+1]**(1.0 - p1), g[index_min:index_br+1])
         if PL_inj == 1:
-            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br+1:index_max]**(1.0 - p2), g[index_br+1:index_max])
+            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br:index_max]**(1.0 - p2), g[index_br:index_max])
             A = L / (mass * c**2 * (I1 + I2))
             inj[index_min:index_br+1] = (A * g[index_min:index_br+1]**(-p1) / V_R0)
             inj[index_br+1:index_max] = (A * gb ** (p2 - p1) * g[index_br+1:index_max]**(-p2) / V_R0)
         else: 
-            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br+1:]**(1.0 - p2) * np.exp(-g[index_br+1:] / g[index_max]), g[index_br+1:])
+            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br:]**(1.0 - p2) * np.exp(-g[index_br:] / g[index_max]), g[index_br:])
             A = L / (mass * c**2 * (I1 + I2))
             inj[index_min:index_br+1] = (A * g[index_min:index_br+1]**(-p1) / V_R0)
             inj[index_br+1:] = A * gb ** (p2 - p1) * g[index_br+1:]**(-p2) * np.exp(-g[index_br+1:] / g[index_max])/V_R0
