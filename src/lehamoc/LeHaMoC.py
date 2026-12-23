@@ -572,6 +572,7 @@ examples:
   lehamoc Parameters.txt _caseA --outdir caseA     ... all files in caseA/
   lehamoc --plot _caseA              plot the SED -> sed_caseA.png
   lehamoc --plot _caseA --step -1 --particles --show
+  lehamoc --plot _caseA _caseB _caseC    compare runs -> compare_caseA_caseB_caseC.png
 
 from Python:
   from lehamoc import read_parameters, run, load_run
@@ -596,12 +597,14 @@ def main(argv=None):
                         help="write a commented example parameter file (default name: Parameters.txt) and exit")
     parser.add_argument("--force", action="store_true", help="with --init: overwrite an existing file")
     g = parser.add_argument_group("plotting (needs a run record)")
-    g.add_argument("--plot", metavar="RUN",
+    g.add_argument("--plot", metavar="RUN", nargs="+",
                    help="plot a finished run: its suffix (_caseA), or its record (.json) or folder; "
-                        "use --outdir for a run in another folder. Saves sed_<run>.png")
+                        "use --outdir for a run in another folder. Saves sed_<run>.png. With 2 to 6 "
+                        "runs: compare their SEDs and pairs, last step of each. Saves compare_<runs>.png")
     g.add_argument("--step", type=int, metavar="N",
-                   help="plot only output step N (1 = first, -1 = last; default: all, last in bold)")
-    g.add_argument("--particles", action="store_true", help="add a panel with the pair distribution")
+                   help="plot only output step N (1 = first, -1 = last; default: all, last in bold; comparing runs: last)")
+    g.add_argument("--particles", action="store_true", help="add a panel with the pair distribution "
+                                                                 "(always shown when comparing runs)")
     g.add_argument("--show", action="store_true", help="also open the plot in a window")
     args = parser.parse_args(argv)
 
@@ -619,8 +622,11 @@ def main(argv=None):
             import plot as _plot
         step = None if args.step is None else (args.step - 1 if args.step > 0 else args.step)
         try:
-            png = _plot.plot_run(args.plot, outdir=args.outdir, step=step,
-                                 particles=args.particles, show=args.show)
+            if len(args.plot) > 1:
+                png = _plot.plot_runs(args.plot, outdir=args.outdir, step=step, show=args.show)
+            else:
+                png = _plot.plot_run(args.plot[0], outdir=args.outdir, step=step,
+                                     particles=args.particles, show=args.show)
         except (FileNotFoundError, ValueError) as e:
             parser.exit(1, "lehamoc: %s\n" % e)
         print("saved %s" % png)
