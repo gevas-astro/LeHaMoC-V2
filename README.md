@@ -31,8 +31,9 @@ Plot options: `--step N` (only step N; -1 = last), `--particles` (adds the
 pair distribution), `--show` (also opens a window).
 
 To compare 2 to 6 runs, list them: `lehamoc --plot _run1 _run2 _run3` draws
-their SEDs and pair distributions together and saves `compare_run1_run2_run3.png`.
-It uses the last output step of each run, or step N with `--step N`. Runs in
+their SEDs together and saves `compare_run1_run2_run3.png`. It uses the last
+output step of each run, or step N with `--step N`; `--particles` adds the pair
+distributions, as for a single run. Runs in
 different folders can be given as folders: `lehamoc --plot caseA/ caseB/`.
 
 To read a run in Python:

@@ -600,11 +600,10 @@ def main(argv=None):
     g.add_argument("--plot", metavar="RUN", nargs="+",
                    help="plot a finished run: its suffix (_caseA), or its record (.json) or folder; "
                         "use --outdir for a run in another folder. Saves sed_<run>.png. With 2 to 6 "
-                        "runs: compare their SEDs and pairs, last step of each. Saves compare_<runs>.png")
+                        "runs: compare their SEDs, last step of each. Saves compare_<runs>.png")
     g.add_argument("--step", type=int, metavar="N",
                    help="plot only output step N (1 = first, -1 = last; default: all, last in bold; comparing runs: last)")
-    g.add_argument("--particles", action="store_true", help="add a panel with the pair distribution "
-                                                                 "(always shown when comparing runs)")
+    g.add_argument("--particles", action="store_true", help="add a panel with the pair distribution")
     g.add_argument("--show", action="store_true", help="also open the plot in a window")
     args = parser.parse_args(argv)
 
@@ -623,7 +622,8 @@ def main(argv=None):
         step = None if args.step is None else (args.step - 1 if args.step > 0 else args.step)
         try:
             if len(args.plot) > 1:
-                png = _plot.plot_runs(args.plot, outdir=args.outdir, step=step, show=args.show)
+                png = _plot.plot_runs(args.plot, outdir=args.outdir, step=step,
+                                      particles=args.particles, show=args.show)
             else:
                 png = _plot.plot_run(args.plot[0], outdir=args.outdir, step=step,
                                      particles=args.particles, show=args.show)
