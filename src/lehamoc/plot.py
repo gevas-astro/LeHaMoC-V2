@@ -157,9 +157,13 @@ def plot_runs(refs, outdir=".", step=None, show=False, out=None):
     draw(axes[0], [(r["nu"], r["nuLnu"][i]) for r, i in runs], NU_LABEL, SED_LABEL)
     draw(axes[1], [(r["gamma_el"], r["N_el"][i] * r["gamma_el"] ** 2) for r, i in runs],
          GAMMA_LABEL, PAIRS_LABEL)
-    fig.tight_layout()
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 0.0),
-               ncol=min(len(runs), 3), fontsize=9, frameon=False, handlelength=3.5)
+    # legend above the panels, inside the figure so that the --show window has it too
+    ncol = 3 if max(map(len, labels)) < 35 else 2 if max(map(len, labels)) < 55 else 1
+    ncol = min(len(runs), ncol)
+    room = 0.06 * -(-len(runs) // ncol) + 0.02          # share of the height for its rows
+    fig.tight_layout(rect=(0, 0, 1, 1 - room))
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 1.0),
+               ncol=ncol, fontsize=10, frameon=False, handlelength=3.5)
 
     if out is None:
         tag = "_".join(n.replace("/", "-").replace(os.sep, "-") for n in names)
