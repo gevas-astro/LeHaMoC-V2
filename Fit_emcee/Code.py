@@ -132,7 +132,7 @@ def LeMoC(params, fileName):
         bb = BlackBody(temperature*u.K)
         nu_bb = np.array(np.logspace(np.log10(5.879*10**10*temperature)-6., np.log10(5.879*10**10*temperature)+1.5,60)*u.Hz)
         photons_bb = np.array(4.*np.pi/c*bb(nu_bb)/(h*nu_bb))                       
-        GB_norm = np.trapz(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
+        GB_norm = f.trapezoid(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
         dN_dVdnu_BB = photons_bb/GB_norm
                          
 #External power law (PL) photon field      
@@ -141,7 +141,7 @@ def LeMoC(params, fileName):
         dN_dVdnu_pl = np.zeros(len(nu_tot))
     else:
         nu_ph_ext_sp = np.logspace(nu_min_ph,nu_max_ph,100)
-        k_ph = (np.trapz(dE_dV_ph*nu_ph_ext_sp**(-s_ph+1.)))**(-1.)
+        k_ph = (f.trapezoid(dE_dV_ph*nu_ph_ext_sp**(-s_ph+1.)))**(-1.)
         nu_ph_ext_sp[-1] = 0.
         dN_dVdnu_pl = 10**np.interp(np.log10(nu_tot),np.log10(nu_ph_ext_sp),np.log10(k_ph*nu_ph_ext_sp**(-s_ph)))
     
@@ -385,7 +385,7 @@ def LeHaMoC(params, fileName):
         bb = BlackBody(temperature*u.K)
         nu_bb = np.array(np.logspace(np.log10(5.879*10**10*temperature)-6., np.log10(5.879*10**10*temperature)+1.5,60)*u.Hz)
         photons_bb = np.array(4.*np.pi/c*bb(nu_bb)/(h*nu_bb))                       
-        GB_norm = np.trapz(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
+        GB_norm = f.trapezoid(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
         dN_dVdnu_BB = photons_bb/GB_norm
                          
 #External power law (PL) photon field      
@@ -394,7 +394,7 @@ def LeHaMoC(params, fileName):
         dN_dVdnu_pl = np.zeros(len(nu_tot)) 
     else:
         nu_ph_ext_sp = np.logspace(nu_min_ph,nu_max_ph,100)
-        k_ph = (np.trapz(dE_dV_ph*nu_ph_ext_sp**(-s_ph+1.)))**(-1.)
+        k_ph = (f.trapezoid(dE_dV_ph*nu_ph_ext_sp**(-s_ph+1.)))**(-1.)
         nu_ph_ext_sp[-1] = 0.
         dN_dVdnu_pl = 10**np.interp(np.log10(nu_tot),np.log10(nu_ph_ext_sp),np.log10(k_ph*nu_ph_ext_sp**(-s_ph)))
     

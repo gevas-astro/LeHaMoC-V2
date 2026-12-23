@@ -239,7 +239,7 @@ def run(params, on_output=None, progress=True):
         bb = BlackBody(temperature*u.K)
         nu_bb = np.array(np.logspace(np.log10(5.879*10**10*temperature)-6., np.log10(5.879*10**10*temperature)+1.5,60)*u.Hz)
         photons_bb = np.array(4.*np.pi/c*bb(nu_bb)/(h*nu_bb))                       
-        GB_norm = np.trapz(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
+        GB_norm = f.trapezoid(photons_bb*h*nu_bb**2.,np.log(nu_bb))/(GB_ext) 
         dN_dVdnu_BB = photons_bb/GB_norm
 
     # ---------------------------
@@ -250,7 +250,7 @@ def run(params, on_output=None, progress=True):
         dN_dVdnu_pl = np.zeros(len(nu_tot))
     else:
         nu_ph_ext_sp = np.logspace(nu_min_ph,nu_max_ph,100)
-        k_ph = dE_dV_ph/np.trapz(nu_ph_ext_sp**(-s_ph+1.), nu_ph_ext_sp)/h
+        k_ph = dE_dV_ph/f.trapezoid(nu_ph_ext_sp**(-s_ph+1.), nu_ph_ext_sp)/h
         dN_dVdnu_pl_temp = k_ph*nu_ph_ext_sp**(-s_ph)
         dN_dVdnu_pl_temp[-1] = TINY
         dN_dVdnu_pl = 10**np.interp(np.log10(nu_tot),np.log10(nu_ph_ext_sp),np.log10(dN_dVdnu_pl_temp))

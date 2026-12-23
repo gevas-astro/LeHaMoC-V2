@@ -9,6 +9,10 @@ import pickle
 import sys
 import os
 
+# trapezoidal rule: NumPy 2.0 renamed np.trapz to np.trapezoid, and 2.4 removed
+# the old name. Compiled (numba) functions use trapz_log_numba instead.
+trapezoid = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+
 #######################
 #tables# 
 #######################
@@ -152,22 +156,22 @@ def inj_spectrum(V_R0, g, index_min, index_max, p1, L_log10, mass, PL_inj, g_br_
         index_br = np.abs(g - g_br).argmin()
         gb = g[index_br]   
         
-        I1 = np.trapz(g[:index_br+1]**(1.0 - p1), g[:index_br+1])
+        I1 = trapz_log_numba(g[:index_br+1]**(1.0 - p1), g[:index_br+1])
         if PL_inj == 1:
-            I2 = gb**(p2 - p1) * np.trapz(g[index_br+1:index_max]**(1.0 - p2), g[index_br+1:index_max])
+            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br+1:index_max]**(1.0 - p2), g[index_br+1:index_max])
             A = L / (mass * c**2 * (I1 + I2))
             inj[index_min:index_br+1] = (A * g[index_min:index_br+1]**(-p1) / V_R0)
             inj[index_br+1:index_max] = (A * gb ** (p2 - p1) * g[index_br+1:index_max]**(-p2) / V_R0)
         else: 
-            I2 = gb**(p2 - p1) * np.trapz(g[index_br+1:]**(1.0 - p2) * np.exp(-g[index_br+1:] / g[index_max]), g[index_br+1:])
+            I2 = gb**(p2 - p1) * trapz_log_numba(g[index_br+1:]**(1.0 - p2) * np.exp(-g[index_br+1:] / g[index_max]), g[index_br+1:])
             A = L / (mass * c**2 * (I1 + I2))
             inj[index_min:index_br+1] = (A * g[index_min:index_br+1]**(-p1) / V_R0)
             inj[index_br+1:] = A * gb ** (p2 - p1) * g[index_br+1:]**(-p2) * np.exp(-g[index_br+1:] / g[index_max])/V_R0
     else:
         if PL_inj == 1:
-            inj[index_min:index_max] = L/np.trapz(mass*c**2.*g[index_min:index_max]**(-p1+2.),np.log(g[index_min:index_max]))*g[index_min:index_max]**(-p1)/V_R0
+            inj[index_min:index_max] = L/trapz_log_numba(mass*c**2.*g[index_min:index_max]**(-p1+2.),np.log(g[index_min:index_max]))*g[index_min:index_max]**(-p1)/V_R0
         else:
-            inj[index_min:] = L/np.trapz(mass*c**2.*g[index_min:]**(-p1+2.)*np.exp(-g[index_min:]/g_cut),np.log(g[index_min:]))*g[index_min:]**(-p1) * np.exp(-g[index_min:]/g[index_max])/V_R0
+            inj[index_min:] = L/trapz_log_numba(mass*c**2.*g[index_min:]**(-p1+2.)*np.exp(-g[index_min:]/g_cut),np.log(g[index_min:]))*g[index_min:]**(-p1) * np.exp(-g[index_min:]/g[index_max])/V_R0
     return inj
     
 @njit(cache=True)
@@ -935,7 +939,7 @@ def Q_pp_sub2(x_space,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         k_g = 1./(0.801+0.049*L+0.014*L**2.)
         F_g = B_g*np.log(x_space)/x_space*((1.-x_space**beta_g)/(1.+k_g*x_space**beta_g*(1.-x_space**beta_g)))**4.*(1./np.log(x_space)-4.*beta_g*x_space**beta_g/(1.-x_space**beta_g)-
                 (4.*k_g*beta_g*x_space**beta_g*(1.-2.*x_space**beta_g))/(1.+k_g*x_space**beta_g*(1.-x_space**beta_g)))
-        return np.trapz(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_g,np.log(x_space))
+        return trapezoid(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_g,np.log(x_space))
     
     elif species == "nu_mu_1":
         y_space = np.divide(x_space,0.427)
@@ -948,7 +952,7 @@ def Q_pp_sub2(x_space,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         k_e = (0.279+0.141*L+0.0172*L**2.)/(0.3+(2.3+L)**2.)
         F_nu_mu_1 = B_g*np.log(y_space)/y_space*((1.-y_space**beta_g)/(1.+k_g*y_space**beta_g*(1.-y_space**beta_g)))**4.*(1./np.log(y_space)-4.*beta_g*y_space**beta_g/(1-y_space**beta_g)-
                 (4*k_g*beta_g*y_space**beta_g*(1.-2.*y_space**beta_g))/(1.+k_g*y_space**beta_g*(1.-y_space**beta_g)))
-        return np.trapz(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_nu_mu_1,np.log(x_space))
+        return trapezoid(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_nu_mu_1,np.log(x_space))
 
     elif species == "nu_mu_2":
         y_space = np.divide(x_space,0.427)
@@ -960,7 +964,7 @@ def Q_pp_sub2(x_space,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         beta_e = 1./(0.201+0.062*L+0.00042*L**2.)**(1./4.)
         k_e = (0.279+0.141*L+0.0172*L**2.)/(0.3+(2.3+L)**2.)
         F_nu_mu_2 = B_e*(1.+k_e*(np.log(x_space))**2.)**3./(x_space*(1.+0.3/x_space**beta_e))*(-np.log(x_space))**5.
-        return np.trapz(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_nu_mu_2,np.log(x_space))
+        return trapezoid(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_nu_mu_2,np.log(x_space))
 
 
     elif species == "e" or species == "nu_e" :
@@ -969,7 +973,7 @@ def Q_pp_sub2(x_space,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         k_e = (0.279+0.141*L+0.0172*L**2.)/(0.3+(2.3+L)**2.)
         F_e =  B_e*(1.+k_e*(np.log(x_space))**2.)**3./(x_space*(1.+0.3/x_space**beta_e))*(-np.log(x_space))**5.
             
-        return np.trapz(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_e,np.log(x_space))
+        return trapezoid(c*n_H*cs_pp_inel(E/x_space)*10.**np.interp(np.log10((E/x_space)),np.log10(g_pr*x_m_pr),np.log10(N_pr_TeV))*F_e,np.log(x_space))
 
 
     else:
@@ -980,7 +984,7 @@ def Q_pp_sub1(x,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         E_g = np.multiply(x,E_p)
         E_min  = E_g+x_m_pi0**2./(4.*E_g)
         E_pi = np.logspace(np.log10(min(E_min)),3.,40)
-        return 2.*np.trapz(q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi0**2.)*E_pi,np.log(E_pi))
+        return 2.*trapezoid(q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi0**2.)*E_pi,np.log(E_pi))
     
     elif species == "nu_mu_1":
         E_nu_mu_1 = np.multiply(x,E_p)
@@ -989,7 +993,7 @@ def Q_pp_sub1(x,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
         E_min_2 = E_nu_mu_1+x_m_pi**2./(4.*E_nu_mu_1) 
         E_min = max(max(E_min_1),max(E_min_2))
         E_pi = np.logspace(np.log10(E_min),np.log10(E_max),40)
-        return 2./0.427*np.trapz(q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
+        return 2./0.427*trapezoid(q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
     
 
     elif species == "nu_mu_2":
@@ -1004,8 +1008,8 @@ def Q_pp_sub1(x,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
                 f_nu_mu_2.append(g_nu_mu(x_element,r))
             else:
                 f_nu_mu_2.append(h_nu_mu_1(x_element,r)+h_nu_mu_2(x_element,r))
-        f_nu_mu_2_norm = (1./np.trapz(f_nu_mu_2,x_new))
-        return 2.*np.trapz(np.multiply(f_nu_mu_2_norm,f_nu_mu_2)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
+        f_nu_mu_2_norm = (1./trapezoid(f_nu_mu_2,x_new))
+        return 2.*trapezoid(np.multiply(f_nu_mu_2_norm,f_nu_mu_2)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
     
     elif species == "e":
         f_nu_mu_2 = []
@@ -1030,8 +1034,8 @@ def Q_pp_sub1(x,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
                 else:
                     flag_h_nu_mu_2 = 1.
                 f_nu_mu_2.append((flag_h_nu_mu_1*h_nu_mu_1(x_element,r)+flag_h_nu_mu_2*h_nu_mu_2(x_element,r)))
-        f_nu_mu_2_norm = (1./np.trapz(f_nu_mu_2,x_new))
-        return 2.*np.trapz(np.multiply(f_nu_mu_2_norm,f_nu_mu_2)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
+        f_nu_mu_2_norm = (1./trapezoid(f_nu_mu_2,x_new))
+        return 2.*trapezoid(np.multiply(f_nu_mu_2_norm,f_nu_mu_2)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0.*x_m_pi**2.)*E_pi,np.log(E_pi))
     
     elif species == "nu_e":
         f_nu_e = []
@@ -1045,9 +1049,9 @@ def Q_pp_sub1(x,species,E_p,E,p_pr,N_pr_TeV,n_H,g_pr):
                 f_nu_e.append(g_nu_e(x_element,r))
             else:
                 f_nu_e.append(h_nu_e_1(x_element,r)+h_nu_e_2(x_element,r))
-        f_nu_e_norm = (1./np.trapz(f_nu_e,x_new))
+        f_nu_e_norm = (1./trapezoid(f_nu_e,x_new))
         
-        return 2.*np.trapz(np.multiply(f_nu_e_norm,f_nu_e)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0*x_m_pi**2.)*E_pi,np.log(E_pi))
+        return 2.*trapezoid(np.multiply(f_nu_e_norm,f_nu_e)*q_pi(E_pi,p_pr,species,N_pr_TeV,n_H,g_pr)/np.sqrt(E_pi**2.-0*x_m_pi**2.)*E_pi,np.log(E_pi))
     
     else:
         raise ValueError("Unkown particles species")   
