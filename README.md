@@ -14,10 +14,11 @@ pip install -e .            # installs the `lehamoc` command and `import lehamoc
 Then, from any folder:
 
 ```bash
-lehamoc --init                  # writes a commented Parameters.txt in this folder
-lehamoc Parameters.txt _run1    # runs it; writes *_Distribution_run1.txt here
-lehamoc --plot _run1            # plots the SED of that run -> sed_run1.png
-lehamoc -h                      # help
+lehamoc --init                      # writes a commented Parameters.txt in this folder
+lehamoc Parameters.txt _run1        # runs it; writes *_Distribution_run1.txt here
+lehamoc --plot _run1                # plots the SED of that run -> sed_run1.png
+lehamoc --plot _run1 _run2 --show   # plots the SED of that runs 1 and 2 -> compare_caseA_caseB.png
+lehamoc -h                          # help
 ```
 
 Every run also writes `Parameters_run1.txt`, an exact copy of the parameter
