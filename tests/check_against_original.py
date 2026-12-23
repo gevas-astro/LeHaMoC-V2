@@ -6,6 +6,7 @@ earlier version of LeHaMoC.py, on the same parameter files?
     python tests/check_against_original.py                    # example Parameters.txt
     python tests/check_against_original.py my_case.txt other.txt
     python tests/check_against_original.py --ref <commit> ... # compare to another commit
+    python tests/check_against_original.py --ref-python /path/to/old-env/bin/python ...
 
 The reference version is taken from git (`git archive <ref>`), run as the
 script it was (`python LeHaMoC.py <file> _ref` inside its own folder), and its
@@ -16,6 +17,14 @@ functions with parallel=True and fastmath can round differently from run to
 run (seen: up to ~1e-14 dex), even for the same code. Run it from the
 repository, with lehamoc installed (`pip install -e .`). Exit status 0 means
 every file agrees.
+
+The reference version uses np.trapz, which NumPy 2.4 removed. If the current
+environment has NumPy 2.4 or later, use --ref-python to run the reference with
+the Python of an environment that has an older NumPy.
+
+Between two environments use --tol 1e-5. Other package versions change results
+slightly even for identical code: astropy 8 has the CODATA 2022 constants (7:
+CODATA 2018), and numba releases round fKN_exact differently (seen: ~1e-6 dex).
 """
 import argparse
 import warnings
@@ -73,7 +82,11 @@ def main():
                     default=[os.path.join(REPO, "src", "lehamoc", "Parameters.txt")])
     ap.add_argument("--ref", default=DEFAULT_REF, help="git commit of the reference version")
     ap.add_argument("--tol", type=float, default=1e-9, help="largest allowed |difference| of log10 values")
+    ap.add_argument("--ref-python", default=sys.executable,
+                    help="Python that runs the reference version (needs NumPy < 2.4)")
     a = ap.parse_args()
+    if os.path.dirname(a.ref_python):              # a path: it runs from another folder below
+        a.ref_python = os.path.abspath(a.ref_python)
 
     all_ok = True
     with tempfile.TemporaryDirectory() as tmp:
@@ -85,7 +98,7 @@ def main():
             strip_comments(pf, os.path.join(ref_dir, name + ".txt"))
             strip_comments(pf, os.path.join(new_dir, name + ".txt"))
             print("%s: %s" % (name, pf), flush=True)
-            subprocess.run([sys.executable, "LeHaMoC.py", name + ".txt", "_" + name], cwd=ref_dir,
+            subprocess.run([a.ref_python, "LeHaMoC.py", name + ".txt", "_" + name], cwd=ref_dir,
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run([sys.executable, "-m", "lehamoc", "--quiet", name + ".txt", "_" + name],
                            cwd=new_dir, check=True, stdout=subprocess.DEVNULL)
