@@ -8,11 +8,11 @@ and saves sed_run1.png next to them: the photon SED (comoving nuL_nu) at the
 last output step in bold, earlier steps thin and coloured by time; with
 --step N only step N; with --particles a second panel with the pairs.
 
-Several:   lehamoc --plot _run1 _run2 _run3  [--step N] [--show]
+Several:   lehamoc --plot _run1 _run2 _run3  [--step N] [--particles] [--show]
 
-Compares up to MAX_RUNS runs, one curve per run: the SED and the pairs side by
-side, at the last output step of each run (or at step N). Saves
-compare_run1_run2_run3.png in the current folder (or --outdir).
+Compares the SEDs of up to MAX_RUNS runs, one curve per run, at the last output
+step of each run (or at step N); with --particles a second panel with the pairs.
+Saves compare_run1_run2_run3.png in the current folder (or --outdir).
 """
 
 import os
@@ -106,9 +106,10 @@ def plot_run(ref, outdir=".", step=None, particles=False, show=False, out=None):
     return out
 
 
-def plot_runs(refs, outdir=".", step=None, show=False, out=None):
-    """Compare up to MAX_RUNS runs (SED and pairs), one output step per run: the
-    last one, or `step` (0-based, negative from the end). Returns the PNG path."""
+def plot_runs(refs, outdir=".", step=None, particles=False, show=False, out=None):
+    """Compare the SEDs (and pairs, with particles=True) of up to MAX_RUNS runs, one
+    output step per run: the last one, or `step` (0-based, negative from the end).
+    Returns the path of the saved PNG."""
     if len(refs) > MAX_RUNS:
         raise ValueError("can compare at most %d runs, got %d" % (MAX_RUNS, len(refs)))
     paths = [find_record(ref, outdir) for ref in refs]
@@ -134,7 +135,9 @@ def plot_runs(refs, outdir=".", step=None, show=False, out=None):
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.2))
+    width = 10.4 if particles else 6.4
+    fig, axes = plt.subplots(1, 2 if particles else 1, figsize=(width, 4.2), squeeze=False)
+    axes = axes[0]
 
     def draw(ax, curves, xlabel, ylabel):
         logs = []
@@ -155,11 +158,12 @@ def plot_runs(refs, outdir=".", step=None, show=False, out=None):
         ax.set_ylabel(ylabel)
 
     draw(axes[0], [(r["nu"], r["nuLnu"][i]) for r, i in runs], NU_LABEL, SED_LABEL)
-    draw(axes[1], [(r["gamma_el"], r["N_el"][i] * r["gamma_el"] ** 2) for r, i in runs],
-         GAMMA_LABEL, PAIRS_LABEL)
+    if particles:
+        draw(axes[1], [(r["gamma_el"], r["N_el"][i] * r["gamma_el"] ** 2) for r, i in runs],
+             GAMMA_LABEL, PAIRS_LABEL)
     # legend above the panels, inside the figure so that the --show window has it too
-    ncol = 3 if max(map(len, labels)) < 35 else 2 if max(map(len, labels)) < 55 else 1
-    ncol = min(len(runs), ncol)
+    entry = 0.08 * max(map(len, labels)) + 0.75          # rough width of one entry [inch]
+    ncol = max(1, min(len(runs), 3, int(width / entry)))
     room = 0.06 * -(-len(runs) // ncol) + 0.02          # share of the height for its rows
     fig.tight_layout(rect=(0, 0, 1, 1 - room))
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.5, 1.0),
